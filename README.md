@@ -74,4 +74,5 @@ Si en tu PC el video no arranca al primer intento, sube este valor a `150–200 
 ---
 
 ## 📜 Licencia
-Este proyecto se distribuye bajo la licencia MIT. Puedes usarlo, modificarlo y adaptarlo libremente.
+Este proyecto se distribuye bajo la licencia **GPL-3.0**.  
+Eres libre de usarlo, modificarlo y redistribuirlo bajo los términos de la [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html).
