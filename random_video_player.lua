@@ -64,23 +64,47 @@ end
 local function list_files(dir, recurse)
     local files = {}
     if not dir or dir == "" then return files end
-    if dir:sub(-1) == SEP then dir = dir:sub(1, -2) end
-    local cmd
-    if is_windows then
-        cmd = string.format('dir /b %s "%s"', recurse and "/s" or "", dir)
-    else
-        cmd = string.format('find "%s" %s -type f', dir, recurse and "" or "-maxdepth 1")
-    end
-    local p = io.popen(cmd); if not p then return files end
-    for line in p:lines() do
-        local path = line:gsub("\r",""):gsub("\n","")
-        if path ~= "" then
-            if is_windows and not recurse then path = dir .. SEP .. path end
-            if not is_windows then path = path:gsub("\\","/") end
-            if has_valid_ext(path) then table.insert(files, path) end
+
+    -- OBS reads Windows filenames as Unicode and exposes them to Lua in UTF-8.
+    -- Do not use shell output: its code page may not match OBS's encoding.
+    local pending = {{path = dir, depth = 0}}
+    local max_depth = 64 -- Bound traversal if a symlink or junction points back up.
+    local depth_limit_reached = false
+
+    while #pending > 0 do
+        local current = table.remove(pending)
+        local handle = obs.os_opendir(current.path)
+        if handle then
+            local prefix = current.path
+            local last = prefix:sub(-1)
+            if last ~= "/" and last ~= SEP then prefix = prefix .. SEP end
+
+            while true do
+                local entry = obs.os_readdir(handle)
+                if not entry then break end
+                local name = entry.d_name
+                if name and name ~= "" and name ~= "." and name ~= ".." then
+                    local path = prefix .. name
+                    if entry.directory then
+                        if recurse then
+                            if current.depth < max_depth then
+                                pending[#pending + 1] = {path = path, depth = current.depth + 1}
+                            else
+                                depth_limit_reached = true
+                            end
+                        end
+                    elseif has_valid_ext(path) then
+                        files[#files + 1] = path
+                    end
+                end
+            end
+            obs.os_closedir(handle)
+        elseif current.depth == 0 then
+            log("No se pudo abrir la carpeta de vídeos: " .. current.path)
         end
     end
-    p:close()
+
+    if depth_limit_reached then log("Se alcanzó el límite de profundidad al buscar vídeos.") end
     return files
 end
 
